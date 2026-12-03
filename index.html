@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06163a"><link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png"><title>Freestyle Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--red:#8b0000;--r2:#c0152a}*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:linear-gradient(160deg,#0b2a6b,#06163a);color:#e8eeff;font-family:system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.logo{font-family:'Rubik Wet Paint',Impact,fantasy;color:var(--red);text-align:center;line-height:1;letter-spacing:2px;text-shadow:1px 1px #5a0000,2px 2px #4a0000,3px 3px #3a0000,4px 4px #2a0000,5px 5px 8px #000}
+#splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#0b2a6b,#06163a);z-index:9;animation:sp 4.5s forwards}
+#splash .logo{font-size:15vw;animation:fi 4.5s ease-in-out forwards}
+@keyframes fi{0%{opacity:0}45%,60%{opacity:1}100%{opacity:0}}@keyframes sp{0%,90%{opacity:1}100%{opacity:0;visibility:hidden}}
+.s{display:none;max-width:560px;margin:0 auto;padding:16px}.s.on{display:block}.logo.m{font-size:34px;margin:8px 0 14px}
+input,button{font:inherit;border:0;border-radius:10px;padding:12px;width:100%;margin:5px 0}
+input{background:#12306e;color:#e8eeff}button{background:var(--r2);color:#fff;font-weight:700}button.a{background:#1a3d85}
+.c{background:#0c2352;border-radius:14px;padding:12px;margin:10px 0}video{width:100%;background:#000;border-radius:12px;aspect-ratio:9/12;object-fit:cover}
+#chat{height:140px;overflow:auto;font-size:14px}#chat p{margin:3px 0}.n{font-size:12px;opacity:.75}.r{display:flex;gap:8px}
+</style></head><body>
+<div id="splash"><div class="logo">Freestyle<br>Live</div></div>
+<div id="h" class="s on"><div class="logo m">Freestyle Live</div>
+<div class="c"><b>Your account</b><input id="nm" placeholder="Your stage name (letters/numbers)" maxlength="20">
+<button id="live">🎤 Go Live</button></div>
+<div class="c"><b>Watch someone live</b><input id="who" placeholder="Their stage name"><button class="a" id="watch">Watch</button>
+<p class="n">📶 Needs mobile data or Wi-Fi. You and your brothers just type each other's stage name to watch.</p></div></div>
+<div id="st" class="s"><b id="t"></b><video id="v" autoplay playsinline muted></video>
+<div class="c"><div id="chat"></div><div class="r"><input id="msg" placeholder="Say something…"><button id="send" style="width:90px">Send</button></div></div>
+<button class="a" id="leave">Leave</button></div>
+<script>
+const $=i=>document.getElementById(i),show=s=>{document.querySelectorAll('.s').forEach(e=>e.classList.remove('on'));$(s).classList.add('on')};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+$('nm').value=localStorage.getItem('fl_name')||'';
+setTimeout(()=>$('splash').remove(),4500);
+const id=n=>'freestylelive-'+n.toLowerCase().replace(/[^a-z0-9]/g,'');
+let peer,stream,conns=[],name='';
+const chat=(n,t)=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=n+': ';p.append(b,t);$('chat').append(p);$('chat').scrollTop=1e9};
+function hook(c){conns.push(c);c.on('data',d=>{chat(d.n,d.t);conns.forEach(o=>o!==c&&o.open&&o.send(d))})}
+$('live').onclick=async()=>{name=$('nm').value.trim();if(!name)return alert('Enter a stage name');localStorage.setItem('fl_name',name);
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true})}catch(e){return alert('Allow camera and mic')}
+ peer=new Peer(id(name));peer.on('error',e=>alert(e.type==='unavailable-id'?'That name is already live':'Connection problem: '+e.type));
+ peer.on('call',c=>c.answer(stream));peer.on('connection',hook);
+ $('v').srcObject=stream;$('t').textContent=name+' — LIVE';$('chat').innerHTML='';show('st')};
+$('watch').onclick=()=>{const w=$('who').value.trim();if(!w)return;name=$('nm').value.trim()||'Guest';
+ const cv=document.createElement('canvas');cv.width=cv.height=2;cv.getContext('2d').fillRect(0,0,2,2);
+ peer=new Peer();peer.on('open',()=>{const call=peer.call(id(w),cv.captureStream(1));
+  call.on('stream',s=>{$('v').srcObject=s;$('v').muted=false;$('v').play().catch(()=>{})});
+  const c=peer.connect(id(w));c.on('open',()=>{conns=[c]});c.on('data',d=>chat(d.n,d.t))});
+ peer.on('error',e=>alert(e.type==='peer-unavailable'?w+' is not live right now':'Connection problem: '+e.type));
+ $('t').textContent=w;$('chat').innerHTML='';show('st')};
+$('send').onclick=()=>{const t=$('msg').value.trim();if(!t)return;$('msg').value='';const d={n:name,t};chat(name,t);conns.forEach(c=>c.open&&c.send(d))};
+$('leave').onclick=()=>{stream&&stream.getTracks().forEach(t=>t.stop());peer&&peer.destroy();stream=peer=null;conns=[];$('v').srcObject=null;show('h')};
+</script></body></html>
